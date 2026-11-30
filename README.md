@@ -16,7 +16,7 @@ Mains powered (USB-C), so this is a **Zigbee router** (Telink SDK `libzb_router`
 - No report for 10 s → radar reconfigured, counter 0x5212.
 - Button: short = blink (or start joining when not joined); 5 s = leave + factory new.
 - LED (active low): join/identify blinks, optional flash on motion (0x5210, default off).
-- CPU at 24 MHz (stock: 48 MHz).
+- CPU at 48 MHz like stock and sampleLight (a 24 MHz build booted and read the radar, but stopped answering ZCL).
 
 ## Attributes (cluster 0x0406, no manufacturer code)
 | id | type | meaning |

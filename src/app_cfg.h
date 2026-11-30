@@ -11,7 +11,7 @@
 #define MODULE_WATCHDOG_ENABLE      1
 #define MODULE_UART_ENABLE          1   // radar UART (DMA)
 
-#define CLOCK_SYS_CLOCK_HZ          24000000    // 24 MHz: enough for Zigbee + 115200 UART, less current than 48
+#define CLOCK_SYS_CLOCK_HZ          48000000    // as sampleLight and stock; at 24 MHz the device stopped answering ZCL
 
 #include "version_cfg.h"
 #include "board_zg205z.h"
