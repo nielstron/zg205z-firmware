@@ -89,13 +89,20 @@ static void app_bdbCommissioningCb(u8 status, void *arg)
 }
 
 #ifdef ZCL_OTA
+static void ota_reapply(void *arg)
+{
+    ota_interval_apply();
+}
+
 void app_otaProcessMsgHandler(u8 evt, u8 status)
 {
     if (evt == OTA_EVT_COMPLETE) {
         if (status == ZCL_STA_SUCCESS) {
             ota_mcuReboot();
         } else {
-            ota_interval_apply();
+            /* Not directly: this can run inside otaTimer's own callback (IEEE address wait given up), which
+             * would cancel the query timer re-armed here when it returns. */
+            TL_SCHEDULE_TASK(ota_reapply, NULL);
         }
     }
 }

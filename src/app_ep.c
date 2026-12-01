@@ -176,6 +176,10 @@ void settings_clamp(void)
     CLAMP(g_settings.cmdTries, 1, 10);
     if (g_settings.otaInterval) CLAMP(g_settings.otaInterval, 60, 65000);
     if (g_settings.lightInterval) CLAMP(g_settings.lightInterval, 1, 3600);
+    if (g_settings.silenceRestart) {                                    // longer than two polls, else it always fires
+        u16 minSilence = g_settings.pollMs * 2 / 1000 + 2;
+        CLAMP(g_settings.silenceRestart, minSilence, 3600);
+    }
     CLAMP(g_settings.lightCoef, 1, 65000);
 #undef CLAMP
 }

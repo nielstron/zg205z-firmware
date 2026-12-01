@@ -63,6 +63,9 @@ static u32 sentTick;
 static bool waitAck;
 static u8 cfgErrors;
 static bool cfgRunning;
+/* Long spans are timed in seconds (ev_rtc_secondsGet): clock_time() wraps every 268 s on the 8258, and
+ * clock_time_exceed(ref, us) overflows above 268 s. */
+static u32 lastReportSec;
 
 static void q_push(u8 cmd, u8 len, u16 val)
 {
@@ -78,6 +81,9 @@ static void q_pop(void)
     qCount--;
     waitAck = FALSE;
     tries = 0;
+    if (qCount == 0) {
+        lastReportSec = ev_rtc_secondsGet();    // the time spent configuring is no silence
+    }
     if (qCount == 0 && cfgRunning) {
         cfgRunning = FALSE;
         g_occ.cfgErrors = cfgErrors;
@@ -129,8 +135,8 @@ void radar_apply_setting(u16 attrId)
 }
 
 /* ---------- presence logic ---------- */
-static u32 lastReportTick, lastPresentTick, lastMovingTick;
-static bool everMoving;
+static u32 lastPresentSec, lastMovingTick, lastMovingSec;
+static bool everMoving;     // large motion within the moving hold time
 
 static void radar_report(const u8 *f)
 {
@@ -138,23 +144,29 @@ static void radar_report(const u8 *f)
     bool moving = present && f[4] == 0x04;     // byte 4: 0x04 large, 0x08 medium, 0x10 small motion
     bool medium = present && f[4] == 0x08;
     u32 now = clock_time();
-    lastReportTick = now;
+    u32 nowSec = ev_rtc_secondsGet();
+    lastReportSec = nowSec;
 
     g_occ.distance = present ? (f[5] | (f[6] << 8)) / 10 : 0;
 
     if (present) {
-        lastPresentTick = now;
+        lastPresentSec = nowSec;
         g_occ.occupancy = 1;
-    } else if (g_occ.occupancy && clock_time_exceed(lastPresentTick, (u32)g_settings.fading * 1000 * 1000)) {
+    } else if (g_occ.occupancy && (g_settings.fading == 0 || nowSec - lastPresentSec > g_settings.fading)) {
+        // whole seconds: '>' never clears early (at most 1 s late)
         g_occ.occupancy = 0;
     }
 
     if (moving) {
         lastMovingTick = now;
+        lastMovingSec = nowSec;
         everMoving = TRUE;
+    } else if (everMoving && (clock_time_exceed(lastMovingTick, (u32)g_settings.movingHoldMs * 1000)
+                              || nowSec - lastMovingSec > 100)) {  // (tick difference wraps after 268 s)
+        everMoving = FALSE;
     }
     u8 st = MOTION_NONE;
-    if (everMoving && !clock_time_exceed(lastMovingTick, (u32)g_settings.movingHoldMs * 1000)) {
+    if (everMoving) {
         st = MOTION_MOVING;
     } else if (medium) {
         st = MOTION_MEDIUM;
@@ -242,12 +254,21 @@ static s32 radar_tick(void *arg)
         }
         return 0;
     }
+    /* No reports (radar silent or restarting): let occupancy and motion expire anyway. */
+    u32 nowSec = ev_rtc_secondsGet();
+    if (nowSec - lastReportSec > 2 && (g_occ.occupancy || g_occ.motionState != MOTION_NONE)
+        && (g_settings.fading == 0 || nowSec - lastPresentSec > g_settings.fading)) {
+        g_occ.occupancy = 0;
+        g_occ.motionState = MOTION_NONE;
+        g_occ.distance = 0;
+        everMoving = FALSE;
+    }
     pollMs += TICK_MS;
     if (pollMs >= g_settings.pollMs) {
         pollMs = 0;
         radar_send(0x30, 0, 0);
     }
-    if (g_settings.silenceRestart && clock_time_exceed(lastReportTick, (u32)g_settings.silenceRestart * 1000 * 1000)) {
+    if (g_settings.silenceRestart && nowSec - lastReportSec >= g_settings.silenceRestart) {
         /* like stock: radar power off for 1 s (PB6), then configure it again after its boot time */
         g_occ.restarts++;
         gpio_write(RADAR_POWER_PIN, 0);
@@ -267,7 +288,7 @@ static s32 radar_powerOn(void *arg)
 static s32 radar_start(void *arg)
 {
     radar_configure();
-    lastReportTick = clock_time();
+    lastReportSec = ev_rtc_secondsGet();
     TL_ZB_TIMER_SCHEDULE(radar_tick, NULL, TICK_MS);
     return -1;
 }

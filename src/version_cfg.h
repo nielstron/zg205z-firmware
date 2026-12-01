@@ -4,7 +4,7 @@
 #define CHIP_TYPE                   TLSR_8258_512K
 
 #define APP_RELEASE                 0x01
-#define APP_BUILD                   0x02
+#define APP_BUILD                   0x03
 #define STACK_RELEASE               0x30
 #define STACK_BUILD                 0x01
 
@@ -18,7 +18,7 @@
 
 #define ZCL_BASIC_MFG_NAME          {7,'H','O','B','E','I','A','N'}
 #define ZCL_BASIC_MODEL_ID          {9,'Z','G','-','2','0','5','Z','-','c'}
-#define ZCL_BASIC_SW_BUILD_ID       {5,'1','.','1','.','0'}
+#define ZCL_BASIC_SW_BUILD_ID       {5,'1','.','3','.','0'}
 
 #define IS_BOOT_LOADER_IMAGE        0
 #define RESV_FOR_APP_RAM_CODE_SIZE  0

@@ -92,6 +92,11 @@ void heartbeat_apply(void)
 
 void ota_interval_apply(void)
 {
+    /* The SDK uses otaTimer also for the block download and the upgrade wait: leave a running OTA alone
+     * (its end calls this again via the OTA_EVT_COMPLETE handler). */
+    if (zcl_attr_imageUpgradeStatus != IMAGE_UPGRADE_STATUS_NORMAL) {
+        return;
+    }
     if (ev_timer_exist(&otaTimer)) {
         ev_unon_timer(&otaTimer);
     }
