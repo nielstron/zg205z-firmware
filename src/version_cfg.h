@@ -4,7 +4,7 @@
 #define CHIP_TYPE                   TLSR_8258_512K
 
 #define APP_RELEASE                 0x01
-#define APP_BUILD                   0x01
+#define APP_BUILD                   0x02
 #define STACK_RELEASE               0x30
 #define STACK_BUILD                 0x01
 

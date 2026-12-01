@@ -15,7 +15,7 @@ Every setting is a Zigbee attribute (stored in NV), exposed in Home Assistant by
 |---|---|
 | Manufacturer code | `0x1141` (Telink) |
 | Image type | `0x023F` = pvvx numbering `0x02nn`: `02` TLSR825x, `nn` hardware ID 63 (the ZG-205Z has no ID in [pvvx's table](https://github.com/pvvx/pvvx.github.io#id-numbers-of-alternative-firmware); 63 is the next free one). Builds before 1.1 used `0x0205` (pvvx HW ID 5 = another device) |
-| File version | `0x01013001` = app 1.1, Zigbee stack 3.0.01 |
+| File version | `0x01023001` = app 1.2, Zigbee stack 3.0.01 (the kitchen unit runs `0x01013001`, flashed 2026-12-01 05:18; 1.2 only adds the live uptime read) |
 | Basic cluster | manufacturer `HOBEIAN`, model `ZG-205Z-c` |
 
 ## Behaviour
