@@ -50,6 +50,8 @@ $(BINF): $(ELF)
 	@$(TC)tc32-elf-objcopy -O binary $< $@
 	@$(PYTHON) sdk/tl_check_fw.py $@
 	@$(PYTHON) sdk/zigbee_ota.py $@ -p $(BIN) -n $(NAME)
+	@# transition for devices still on image type 0x023F (HW ID 63, builds 1.1..1.3): same firmware, OTA header 0x023F
+	@$(PYTHON) sdk/zigbee_ota.py $@ -p $(BIN) -n $(NAME)-to-id70 -i 0x023F
 	@$(TC)tc32-elf-objdump -d -S $< > $(OUT)/$(NAME).lst
 	@ls -la $@
 

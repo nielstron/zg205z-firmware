@@ -51,8 +51,8 @@ Every setting is a Zigbee attribute (stored in NV), exposed in Home Assistant by
 | | value |
 |---|---|
 | Manufacturer code | `0x1141` (Telink) |
-| Image type | `0x023F` = pvvx numbering `0x02nn`: `02` TLSR825x, `nn` hardware ID 63 (the ZG-205Z has no ID in [pvvx's table](https://github.com/pvvx/pvvx.github.io#id-numbers-of-alternative-firmware); 63 is the next free one). Builds before 1.1 used `0x0205` (pvvx HW ID 5 = another device) |
-| File version | `0x01033001` = app 1.3, Zigbee stack 3.0.01 |
+| Image type | `0x0246` = pvvx numbering `0x02nn`: `02` TLSR825x, `nn` hardware ID 70, assigned by pvvx ([pvvx.github.io#48](https://github.com/pvvx/pvvx.github.io/issues/48), [ID table](https://github.com/pvvx/pvvx.github.io#id-numbers-of-alternative-firmware)). Builds 1.1 to 1.3 used `0x023F` (ID 63, since given to another device), builds before 1.1 `0x0205` |
+| File version | `0x01043001` = app 1.4, Zigbee stack 3.0.01 |
 | Basic cluster | manufacturer `HOBEIAN`, model `ZG-205Z-c` |
 
 
@@ -106,10 +106,15 @@ Settings v1 (firmware 1.0) are migrated on the first boot of 1.1: radar settings
 
 ## Build / flash / OTA
     tools/fetch_sdk.sh     # once: Telink SDK + tc32 + pvvx helpers from pvvx/ZigbeeTLc@c249d8a (sha256-checked) into sdk/
-    ./build.sh             # Docker image fortify-arteco-build -> bin/ZG205Z.bin and bin/1141-023f-<ver>-ZG205Z.zigbee
+    ./build.sh             # Docker image fortify-arteco-build -> bin/ZG205Z.bin, bin/1141-0246-<ver>-ZG205Z.zigbee
+                           # and bin/1141-023f-<ver>-ZG205Z-to-id70.zigbee (see below)
     ./flash_mac.sh         # SWire (CH340: TX->1k->SWS, RX->SWS), halts the CPU, keeps NV; ERASE_NV=1 coming from stock
 OTA: copy the `.zigbee` next to HA's local zigpy index (`/config/zigpy_ota/index.json`, model `ZG-205Z-c`), reload ZHA,
 `update_entity`, `update.install`.
+
+**Devices on 1.1 to 1.3 (image type `0x023F`)** ask for updates with that image type, and the OTA client only accepts
+an image whose header carries the type it asked for. `1141-023f-<ver>-ZG205Z-to-id70.zigbee` is the same firmware with
+a `0x023F` header (index entry `image_type` 575): install it once; from then on the device asks for `0x0246`.
 
 ## Tools
 - `tools/radar-logger/`: serial logger with a click-to-label web page for sniffing the radar UART.
