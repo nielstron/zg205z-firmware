@@ -1,23 +1,6 @@
-# ZG-205Z-c — router firmware for the HOBEIAN ZG-205Z/A (24 GHz presence + light)
+# custom firmware for the HOBEIAN ZG-205Z/A
 
-Board "ZG-205Z V3.0" (Tuya `_TZE200_crq3r3la`, TS0225 family), TLSR8258F512, MoreSense 24 GHz radar daughter
-board, light sensor on PB5. Mains powered (USB-C), so this is a **Zigbee router** (Telink SDK `libzb_router`),
-based on Telink's `sampleLight` with the light control replaced by an occupancy + illuminance sensor.
-Every setting is a Zigbee attribute (stored in NV), exposed in Home Assistant by the ZHA quirk in `quirk/`.
-
-- Hardware and opening the case: [below](#hardware)
-- Pins (read live from stock over SWire, completed by disassembly): [docs/PINMAP.md](docs/PINMAP.md)
-- Radar UART protocol (sniffed, meanings from the stock firmware): [docs/PROTOCOL.md](docs/PROTOCOL.md)
-- Quirk: [quirk/zg205z_c.py](quirk/zg205z_c.py) (manufacturer `HOBEIAN`, model `ZG-205Z-c`)
-
-## Identity
-
-| | value |
-|---|---|
-| Manufacturer code | `0x1141` (Telink) |
-| Image type | `0x023F` = pvvx numbering `0x02nn`: `02` TLSR825x, `nn` hardware ID 63 (the ZG-205Z has no ID in [pvvx's table](https://github.com/pvvx/pvvx.github.io#id-numbers-of-alternative-firmware); 63 is the next free one). Builds before 1.1 used `0x0205` (pvvx HW ID 5 = another device) |
-| File version | `0x01033001` = app 1.3, Zigbee stack 3.0.01 |
-| Basic cluster | manufacturer `HOBEIAN`, model `ZG-205Z-c` |
+This is custom firmware for the mentioned Zigbee presence and light detector. You can find below a tutorial to flash it. Everything below this paragraph is AI generated.
 
 ## Hardware
 
@@ -55,6 +38,21 @@ Zigbee network key, so never publish such a dump.
 - LED (active low): join/identify blinks, optional flash on motion.
 - CPU at 48 MHz like stock (a 24 MHz build stopped answering ZCL). Watchdog on. Do **not** build with `-Os`
   (tc32-gcc switch-table bug, see `makefile`).
+
+
+## Identity
+Board "ZG-205Z V3.0" (Tuya `_TZE200_crq3r3la`, TS0225 family), TLSR8258F512, MoreSense 24 GHz radar daughter
+board, light sensor on PB5. Mains powered (USB-C), so this is a **Zigbee router** (Telink SDK `libzb_router`),
+based on Telink's `sampleLight` with the light control replaced by an occupancy + illuminance sensor.
+Every setting is a Zigbee attribute (stored in NV), exposed in Home Assistant by the ZHA quirk in `quirk/`.
+
+| | value |
+|---|---|
+| Manufacturer code | `0x1141` (Telink) |
+| Image type | `0x023F` = pvvx numbering `0x02nn`: `02` TLSR825x, `nn` hardware ID 63 (the ZG-205Z has no ID in [pvvx's table](https://github.com/pvvx/pvvx.github.io#id-numbers-of-alternative-firmware); 63 is the next free one). Builds before 1.1 used `0x0205` (pvvx HW ID 5 = another device) |
+| File version | `0x01033001` = app 1.3, Zigbee stack 3.0.01 |
+| Basic cluster | manufacturer `HOBEIAN`, model `ZG-205Z-c` |
+
 
 ## Attributes
 
