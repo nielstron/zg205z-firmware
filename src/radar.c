@@ -10,12 +10,8 @@
 #include "zg205z.h"
 
 #define TICK_MS             50
-#define POLL_MS             300
-#define ACK_TIMEOUT_MS      300
-#define CMD_TRIES           3
 #define BOOT_DELAY_MS       1000
-#define SILENCE_RESTART_MS  10000
-#define MOVING_HOLD_MS      1500    // a short still frame inside movement does not end "moving"
+/* Poll period, ack timeout, tries, silence restart and the moving hold time are settings (g_settings, 0x5222..0x5226). */
 
 /* ---------- UART: DMA receive into rxDma, copied to a ring buffer in the IRQ callback ---------- */
 #define RX_DMA_LEN  64
@@ -139,7 +135,8 @@ static bool everMoving;
 static void radar_report(const u8 *f)
 {
     bool present = f[3] == 1;
-    bool moving = present && f[4] == 0x04;
+    bool moving = present && f[4] == 0x04;     // byte 4: 0x04 large, 0x08 medium, 0x10 small motion
+    bool medium = present && f[4] == 0x08;
     u32 now = clock_time();
     lastReportTick = now;
 
@@ -157,8 +154,10 @@ static void radar_report(const u8 *f)
         everMoving = TRUE;
     }
     u8 st = MOTION_NONE;
-    if (everMoving && !clock_time_exceed(lastMovingTick, MOVING_HOLD_MS * 1000)) {
+    if (everMoving && !clock_time_exceed(lastMovingTick, (u32)g_settings.movingHoldMs * 1000)) {
         st = MOTION_MOVING;
+    } else if (medium) {
+        st = MOTION_MEDIUM;
     } else if (present) {
         st = MOTION_STILL;
     }
@@ -223,13 +222,15 @@ resync:     /* drop the first byte and look for the next 0x59 in what is buffere
 }
 
 /* ---------- scheduler ---------- */
+static s32 radar_start(void *arg);
+static s32 radar_powerOn(void *arg);
 static s32 radar_tick(void *arg)
 {
     static u16 pollMs;
     if (qCount) {
-        if (waitAck && clock_time_exceed(sentTick, ACK_TIMEOUT_MS * 1000)) {
+        if (waitAck && clock_time_exceed(sentTick, (u32)g_settings.ackTimeoutMs * 1000)) {
             waitAck = FALSE;
-            if (++tries >= CMD_TRIES) {
+            if (++tries >= g_settings.cmdTries) {
                 cfgErrors++;
                 q_pop();
             }
@@ -242,16 +243,25 @@ static s32 radar_tick(void *arg)
         return 0;
     }
     pollMs += TICK_MS;
-    if (pollMs >= POLL_MS) {
+    if (pollMs >= g_settings.pollMs) {
         pollMs = 0;
         radar_send(0x30, 0, 0);
     }
-    if (clock_time_exceed(lastReportTick, SILENCE_RESTART_MS * 1000)) {
-        lastReportTick = clock_time();
+    if (g_settings.silenceRestart && clock_time_exceed(lastReportTick, (u32)g_settings.silenceRestart * 1000 * 1000)) {
+        /* like stock: radar power off for 1 s (PB6), then configure it again after its boot time */
         g_occ.restarts++;
-        radar_configure();
+        gpio_write(RADAR_POWER_PIN, 0);
+        TL_ZB_TIMER_SCHEDULE(radar_powerOn, NULL, 1000);
+        return -1;  // radar_start() schedules this tick again
     }
     return 0;
+}
+
+static s32 radar_powerOn(void *arg)
+{
+    gpio_write(RADAR_POWER_PIN, 1);
+    TL_ZB_TIMER_SCHEDULE(radar_start, NULL, BOOT_DELAY_MS);
+    return -1;
 }
 
 static s32 radar_start(void *arg)
@@ -271,6 +281,7 @@ void radar_init(void)
 
 void radar_task(void)
 {
+    g_occ.uptime = ev_rtc_secondsGet();     // readable at any time (also sent with every heartbeat)
     /* The 8258 UART stops receiving after an RX error (framing: the radar's boot output, noise) until the error flag
        is cleared; Telink's zbhci does the same in its UART task. Without this, RX was dead from boot. */
     drv_uart_exceptionProcess();

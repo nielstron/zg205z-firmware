@@ -9,7 +9,8 @@ static ev_timer_event_t *identifyTimerEvt = NULL;
 
 static bool is_setting(u16 id)
 {
-    return id == ZCL_ATTRID_PIR_OCCU2UNOCCU_DELAY || (id >= ATTR_MOTION_RANGE && id <= ATTR_LED_MOTION);
+    return id == ZCL_ATTRID_PIR_OCCU2UNOCCU_DELAY || (id >= ATTR_MOTION_RANGE && id <= ATTR_LED_MOTION)
+        || (id >= ATTR_HEARTBEAT && id <= ATTR_SETTINGS_LAST);
 }
 
 static void app_zclWriteReqCmd(u16 clusterId, zclWriteCmd_t *pWriteReqCmd)
@@ -19,6 +20,22 @@ static void app_zclWriteReqCmd(u16 clusterId, zclWriteCmd_t *pWriteReqCmd)
         for (u8 i = 0; i < pWriteReqCmd->numAttr; i++) {
             if (attr[i].attrID == ZCL_ATTRID_IDENTIFY_TIME) {
                 app_identify(g_zcl_identifyAttrs.identifyTime);
+            }
+        }
+        return;
+    }
+    if (clusterId == ZCL_CLUSTER_MS_ILLUMINANCE_MEASUREMENT) {
+        for (u8 i = 0; i < pWriteReqCmd->numAttr; i++) {
+            u16 id = attr[i].attrID;
+            if (id == ATTR_LIGHT_CALIBRATE) {
+                light_calibrate(g_light.calibrate);
+                g_light.calibrate = 0;
+            } else if (id >= ATTR_LIGHT_INTERVAL && id <= ATTR_LIGHT_COEF) {
+                settings_clamp();
+                settings_save();
+                if (id == ATTR_LIGHT_INTERVAL) {
+                    light_apply();
+                }
             }
         }
         return;
@@ -35,15 +52,20 @@ static void app_zclWriteReqCmd(u16 clusterId, zclWriteCmd_t *pWriteReqCmd)
                 settings_defaults();
                 save = TRUE;
                 radar_configure();
+                heartbeat_apply();
+                ota_interval_apply();
+                light_apply();
             }
         } else if (is_setting(id)) {
-            /* sensitivities are 1..10 on the HA side (radar value = 10 - x) */
-            if (g_settings.motionSens < 1) g_settings.motionSens = 1;
-            if (g_settings.motionSens > 10) g_settings.motionSens = 10;
-            if (g_settings.stillSens < 1) g_settings.stillSens = 1;
-            if (g_settings.stillSens > 10) g_settings.stillSens = 10;
+            settings_clamp();
             save = TRUE;
-            radar_apply_setting(id);
+            if (id == ATTR_HEARTBEAT || id == ATTR_HB_FAIL_RESET) {
+                heartbeat_apply();
+            } else if (id == ATTR_OTA_INTERVAL) {
+                ota_interval_apply();
+            } else {
+                radar_apply_setting(id);    // only radar commands are sent; timing settings take effect at once
+            }
         }
     }
     if (save) {
@@ -69,6 +91,9 @@ status_t app_basicCb(zclIncomingAddrInfo_t *pAddrInfo, u8 cmdId, void *cmdPayloa
         settings_defaults();
         settings_save();
         radar_configure();
+        heartbeat_apply();
+        ota_interval_apply();
+        light_apply();
         return ZCL_STA_SUCCESS;
     }
     return ZCL_STA_UNSUP_CLUSTER_COMMAND;

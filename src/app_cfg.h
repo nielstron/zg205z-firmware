@@ -19,6 +19,7 @@
 
 #define ZCL_GROUP_SUPPORT               0   // not needed for a sensor
 #define ZCL_OCCUPANCY_SENSING_SUPPORT   1
+#define ZCL_ILLUMINANCE_MEASUREMENT_SUPPORT 1
 #define ZCL_OTA_SUPPORT                 1
 #define ZCL_GP_SUPPORT                  0
 #define ZCL_WWAH_SUPPORT                0

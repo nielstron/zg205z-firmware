@@ -1,0 +1,43 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Radar labels</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#fff;--fg:#111;--mute:#666;--btn:#eee;--on:#2b6cb0;--onfg:#fff;--chg:#f6c343}
+@media (prefers-color-scheme:dark){:root{--bg:#161616;--fg:#eee;--mute:#999;--btn:#2a2a2a;--on:#4a90e2;--chg:#8a6d00}}
+body{background:var(--bg);color:var(--fg);font:14px system-ui;margin:16px}
+button{background:var(--btn);color:var(--fg);border:0;border-radius:6px;padding:10px 14px;margin:3px;font-size:15px;cursor:pointer}
+button.on{background:var(--on);color:var(--onfg)}
+#cur{font-size:20px;margin:8px 0}.m{color:var(--mute)}
+pre{font:12px ui-monospace,monospace;overflow-x:auto}b.c{background:var(--chg);font-weight:normal}
+</style></head><body>
+<div>Doing now: <span id="labels"></span></div>
+<div>One-off event: <span id="events"></span>
+<input id="txt" placeholder="custom label…"><button onclick="custom()">set label</button></div>
+<div id="cur"></div><div id="stat" class="m"></div>
+<h4>Recent frames (changed bytes highlighted)</h4><pre id="fr"></pre>
+<h4>Command frames (both directions, except poll 58 30 / reply 59 30) <span id="np" class="m"></span></h4><pre id="cm"></pre>
+<h4>Unparsed bytes</h4><pre id="un"></pre>
+<script>
+let since=-1,rows=[],init=false;
+const post=(kind,text)=>fetch('/api/label',{method:'POST',body:JSON.stringify({kind,text})}).then(tick);
+const custom=()=>{const v=document.getElementById('txt').value.trim();if(v)post('label',v)};
+const t=s=>new Date(s*1000).toLocaleTimeString();
+function hl(h,p){const a=h.split(' '),b=p?p.split(' '):a;return a.map((x,i)=>x===b[i]?x:`<b class=c>${x}</b>`).join(' ')}
+async function tick(){
+ const s=await (await fetch('/api/state?since='+since)).json();
+ if(!init){init=true;
+  labels.innerHTML=s.presets.map(l=>`<button data-l="${l}">${l}</button>`).join('');
+  events.innerHTML=s.events.map(l=>`<button data-e="${l}">${l}</button>`).join('');
+  document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>post('label',b.dataset.l));
+  document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>post('event',b.dataset.e));}
+ document.querySelectorAll('[data-l]').forEach(b=>b.classList.toggle('on',b.dataset.l===s.label));
+ rows=rows.concat(s.frames).slice(-30); if(s.frames.length) since=s.frames.at(-1).i;
+ const L=rows.at(-1)||{};
+ cur.textContent=`${s.label} (${Math.round(s.now-s.since)} s) — state 0x${(L.state??0).toString(16).padStart(2,'0')}  dist ${L.dist??'–'} mm`;
+ stat.textContent=`${s.nframes} frames, ${s.bad} bad checksums, ${s.bytes} bytes → ${s.out}`;
+ fr.innerHTML=rows.slice().reverse().map((r,i,a)=>`${t(r.t)}  ${hl(r.hex,a[i+1]?.hex)}  st=${r.state?.toString(16)} d=${r.dist}  [${r.label}]`).join('\n');
+ cm.textContent=s.cmds.slice().reverse().map(r=>`${t(r.t)}  ${r.dir}  ${r.hex}  [${r.label}]`).join('\n')||'(none yet)';
+ np.textContent=`(${s.polls} polls 58 30 00 88 00 skipped)`;
+ un.textContent=s.unparsed.slice().reverse().map(u=>`${t(u.t)}  ${u.hex}  [${u.label}]`).join('\n')||'(none)';
+}
+setInterval(tick,400);tick();
+</script></body></html>

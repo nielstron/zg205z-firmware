@@ -35,6 +35,12 @@
 #define PULL_WAKEUP_SRC_PA0     PM_PIN_PULLUP_10K
 #define RADAR_BAUD              115200
 
+/* Light sensor: analog voltage on PB5 (stock firmware, adc_base_init(GPIO_PB5)); powered all the time. */
+#define LIGHT_ADC_PIN           GPIO_PB5
+/* PB6 = radar module power (stock switches it off for 1 s to restart the radar); PB1 = stock debug UART TX
+   (bit-banged), PB7 = stock factory-test input. */
+#define RADAR_POWER_PIN         GPIO_PB6
+
 /* ADC pin for the SDK flash-safety voltage check (drv_platform_init, only used with a Zbit flash; this board
    has a GD 0x1360c8). PC5 as in sampleLight's 8258 boards; unused by the stock firmware (PB1 is driven by it). */
 #define VOLTAGE_DETECT_ADC_PIN  GPIO_PC5

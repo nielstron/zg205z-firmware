@@ -50,7 +50,7 @@ static void app_bdbInitCb(u8 status, u8 joinedNetwork)
     }
     if (joinedNetwork) {
 #ifdef ZCL_OTA
-        ota_queryStart(OTA_PERIODIC_QUERY_INTERVAL);
+        ota_interval_apply();
 #endif
     } else {
         app_steerLater(1, 0x0fff);
@@ -70,7 +70,7 @@ static void app_bdbCommissioningCb(u8 status, void *arg)
             TL_ZB_TIMER_CANCEL(&rejoinBackoffTimerEvt);
         }
 #ifdef ZCL_OTA
-        ota_queryStart(OTA_PERIODIC_QUERY_INTERVAL);
+        ota_interval_apply();
 #endif
         break;
     case BDB_COMMISSION_STA_NO_NETWORK:
@@ -95,7 +95,7 @@ void app_otaProcessMsgHandler(u8 evt, u8 status)
         if (status == ZCL_STA_SUCCESS) {
             ota_mcuReboot();
         } else {
-            ota_queryStart(OTA_PERIODIC_QUERY_INTERVAL);
+            ota_interval_apply();
         }
     }
 }

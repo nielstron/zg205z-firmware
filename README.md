@@ -1,42 +1,95 @@
-# ZG-205Z-c — router firmware for the HOBEIAN ZG-205Z/A (24 GHz presence)
+# ZG-205Z-c — router firmware for the HOBEIAN ZG-205Z/A (24 GHz presence + light)
 
-Board "ZG-205Z V3.0" (Tuya `_TZE200_crq3r3la`), TLSR8258F512, MoreSense 24 GHz radar daughter board.
-Mains powered (USB-C), so this is a **Zigbee router** (Telink SDK `libzb_router`), based on Telink's
-`sampleLight` app with the light control replaced by an occupancy sensor.
+Board "ZG-205Z V3.0" (Tuya `_TZE200_crq3r3la`, TS0225 family), TLSR8258F512, MoreSense 24 GHz radar daughter
+board, light sensor on PB5. Mains powered (USB-C), so this is a **Zigbee router** (Telink SDK `libzb_router`),
+based on Telink's `sampleLight` with the light control replaced by an occupancy + illuminance sensor.
+Every setting is a Zigbee attribute (stored in NV), exposed in Home Assistant by the ZHA quirk in `quirk/`.
 
-- Pins (read live from stock over SWire): `../../zg205z-backup/PINMAP.md`
-- Radar UART protocol (sniffed): `../../zg205z-radar/PROTOCOL.md`
-- Quirk: `quirk/zg205z_c.py` (manufacturer `HOBEIAN`, model `ZG-205Z-c`)
+- Pins (read live from stock over SWire, completed by disassembly): [docs/PINMAP.md](docs/PINMAP.md)
+- Radar UART protocol (sniffed, meanings from the stock firmware): [docs/PROTOCOL.md](docs/PROTOCOL.md)
+- Quirk: [quirk/zg205z_c.py](quirk/zg205z_c.py) (manufacturer `HOBEIAN`, model `ZG-205Z-c`)
+
+## Identity
+
+| | value |
+|---|---|
+| Manufacturer code | `0x1141` (Telink) |
+| Image type | `0x023F` = pvvx numbering `0x02nn`: `02` TLSR825x, `nn` hardware ID 63 (the ZG-205Z has no ID in [pvvx's table](https://github.com/pvvx/pvvx.github.io#id-numbers-of-alternative-firmware); 63 is the next free one). Builds before 1.1 used `0x0205` (pvvx HW ID 5 = another device) |
+| File version | `0x01013001` = app 1.1, Zigbee stack 3.0.01 |
+| Basic cluster | manufacturer `HOBEIAN`, model `ZG-205Z-c` |
 
 ## Behaviour
-- Polls the radar every 300 ms (`58 30`), parses the report (`59 30`, 20 bytes).
+- Polls the radar (`58 30`, default every 300 ms), parses the report (`59 30`).
 - Occupancy = target present; cleared after *hold time* (0x0010, default 30 s) without a target.
-- Motion state: moving (held 1.5 s after the last moving frame) / still / none. Target distance in cm.
-- Settings are sent to the radar at boot and on change (with ack + 3 tries), then `d1 00`, `d1 01` like stock.
-- No report for 10 s → radar reconfigured, counter 0x5212.
-- Button: short = blink (or start joining when not joined); 5 s = leave + factory new.
-- LED (active low): join/identify blinks, optional flash on motion (0x5210, default off).
-- CPU at 48 MHz like stock and sampleLight (a 24 MHz build booted and read the radar, but stopped answering ZCL).
+- Motion state from the radar's motion class: moving (large, held for the moving hold time) / medium / still (small) / none.
+  Target distance in cm.
+- Radar settings are sent at boot and on change (ack + tries), then `d1 00`, `d1 01` like stock.
+  No radar report for the silence time → radar power-cycled via PB6 (like stock) and configured again.
+- Light: PB5 voltage in mV = lux (like stock), 0 below the zero point, measured every 5 s;
+  ZCL value `10000·log10(lux)+1`; default reporting on ~10 % change.
+- **Heartbeat**: every 300 s one report (occupancy, distance, motion state, uptime) straight to the coordinator with APS ack,
+  independent of bindings, so ZHA never marks the device unavailable. After 3 unacknowledged heartbeats in a row the chip
+  resets (on 2026-12-01 the radio stopped delivering frames for ~3 h while CPU and radar kept running; a reset fixed it).
+- Button: short = blink (or join when not joined); 5 s = leave + factory new.
+- LED (active low): join/identify blinks, optional flash on motion.
+- CPU at 48 MHz like stock (a 24 MHz build stopped answering ZCL). Watchdog on. Do **not** build with `-Os`
+  (tc32-gcc switch-table bug, see `makefile`).
 
-## Attributes (cluster 0x0406, no manufacturer code)
-| id | type | meaning |
-|---|---|---|
-| 0x0000 | bitmap8 | occupancy |
-| 0x0010 | u16 s | hold time |
-| 0x5200 | u16 cm | target distance |
-| 0x5201 | enum8 | motion state 0 none / 1 still / 2 moving |
-| 0x5202 | u16 cm | motion range (radar d2), default 600 |
-| 0x5203 | u8 1..10 | motion sensitivity (radar 35 = 10 − x), default 3 |
-| 0x5204 | u16 cm | small motion range (radar 39), default 450 |
-| 0x5205 | u8 1..10 | small motion sensitivity (radar 3b), default 5 |
-| 0x5206/0x5207 | u16 | radar 34 / 3a (stock 0, meaning unknown) |
-| 0x5208 | u16 | radar 04 (stock 10, meaning unknown) |
-| 0x5210 | bool | LED on motion |
-| 0x5211 | u8 | radar commands without ack in the last configuration |
-| 0x5212 | u16 | radar reconfigurations after silence |
-| 0x5213 | u8 | write 1: settings to defaults |
+## Attributes
 
-## Build / flash
-    zg205z/build.sh                      # Docker tc32 toolchain -> bin-local/ZG205Z.bin
-    ERASE_NV=1 zg205z/flash_mac.sh       # SWire, halts the running CPU (-c 54 for stock at 48 MHz)
-OTA image: `python3 make_z/zigbee_ota.py bin-local/ZG205Z.bin -p bin-local -n ZG205Z`
+Occupancy Sensing 0x0406 (no manufacturer code):
+
+| id | type | meaning | default |
+|---|---|---|---|
+| 0x0000 | bitmap8 | occupancy | |
+| 0x0010 | u16 s | hold time | 30 |
+| 0x5200 | u16 cm | target distance | |
+| 0x5201 | enum8 | motion state 0 none / 1 still (small) / 2 moving (large) / 3 medium | |
+| 0x5202 | u16 cm | motion (large) max range, radar `d2` | 600 |
+| 0x5203 | u8 1..10 | motion sensitivity, radar `35` = 10 − x | 3 |
+| 0x5204 | u16 cm | small motion max range, radar `39` | 450 |
+| 0x5205 | u8 1..10 | small motion sensitivity, radar `3b` = 10 − x | 5 |
+| 0x5206 | u16 cm | motion (large) **minimum** range, radar `34` | 0 |
+| 0x5207 | u16 cm | small motion minimum range, radar `3a` | 0 |
+| 0x5208 | u16 s | radar's own hold time, radar `04` (stock sends its fading time) | 10 |
+| 0x5210 | bool | LED flash on motion | off |
+| 0x5211 | u8 | radar commands without ack in the last configuration | |
+| 0x5212 | u16 | radar restarts after silence | |
+| 0x5213 | u8 | write 1: all settings to defaults | |
+| 0x5220 | u16 s | heartbeat interval (0 = off, 10..7000) | 300 |
+| 0x5221 | u8 | unacknowledged heartbeats in a row before a reset (0 = never) | 3 |
+| 0x5222 | u16 ms | radar poll period (100..5000, multiple of 50) | 300 |
+| 0x5223 | u16 ms | moving hold time | 1500 |
+| 0x5224 | u16 s | radar restart after this long without a report (0 = never) | 10 |
+| 0x5225 | u16 ms | radar ack timeout | 300 |
+| 0x5226 | u8 | tries per radar command | 3 |
+| 0x5227 | u16 s | OTA query interval (0 = off, ≥ 60) | 300 |
+| 0x5230 | u8 | unacknowledged heartbeats in a row | |
+| 0x5231 | u32 s | uptime | |
+| 0x5232 | u16 | boot count (NV) | |
+
+Illuminance Measurement 0x0400:
+
+| id | type | meaning | default |
+|---|---|---|---|
+| 0x0000 | u16 | measured value `10000·log10(lux)+1`, 0 = dark | |
+| 0x5000 | u16 s | measurement interval (0 = off) | 5 |
+| 0x5001 | u16 mV | zero point: readings below are 0 lx | 20 |
+| 0x5002 | u16 | coefficient: lux = mV × coef / 1000 | 1000 |
+| 0x5003 | u16 lx | linear lux (read only) | |
+| 0x5004 | u16 mV | raw PB5 voltage (read only) | |
+| 0x5005 | u16 lx | write the true illuminance → coefficient = ref × 1000 / mV | |
+
+The radar ignores the medium class (`36`/`37`/`38` are never acked), so it is not exposed.
+Settings v1 (firmware 1.0) are migrated on the first boot of 1.1: radar settings kept, new fields get defaults.
+
+## Build / flash / OTA
+    tools/fetch_sdk.sh     # once: Telink SDK + tc32 + pvvx helpers from pvvx/ZigbeeTLc@c249d8a (sha256-checked) into sdk/
+    ./build.sh             # Docker image fortify-arteco-build -> bin/ZG205Z.bin and bin/1141-023f-<ver>-ZG205Z.zigbee
+    ./flash_mac.sh         # SWire (CH340: TX->1k->SWS, RX->SWS), halts the CPU, keeps NV; ERASE_NV=1 coming from stock
+OTA: copy the `.zigbee` next to HA's local zigpy index (`/config/zigpy_ota/index.json`, model `ZG-205Z-c`), reload ZHA,
+`update_entity`, `update.install`.
+
+## Tools
+- `tools/radar-logger/`: serial logger with a click-to-label web page for sniffing the radar UART.
+- `tools/swire_regs.py`: dump/watch GPIO, pin-mux and UART registers of a running chip over SWire.

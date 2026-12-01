@@ -64,7 +64,7 @@ void user_init(bool isRetention)
 
     af_nodeDescManuCodeUpdate(MANUFACTURER_CODE_TELINK);
     zcl_init(app_zclProcessIncomingMsg);
-    af_endpointRegister(APP_ENDPOINT, (af_simple_descriptor_t *)&app_simpleDesc, zcl_rx_handler, NULL);
+    af_endpointRegister(APP_ENDPOINT, (af_simple_descriptor_t *)&app_simpleDesc, zcl_rx_handler, app_dataCnf);
     settings_restore();
     zcl_reportingTabInit();
     zcl_register(APP_ENDPOINT, APP_CB_CLUSTER_NUM, (zcl_specClusterInfo_t *)g_appClusterList);
@@ -73,6 +73,8 @@ void user_init(bool isRetention)
 #endif
 
     radar_init();
+    light_init();
+    heartbeat_apply();
     ev_on_poll(EV_POLL_IDLE, app_task);
 
     /* Default reporting (used for bound clusters until the coordinator configures its own):
@@ -81,6 +83,9 @@ void user_init(bool isRetention)
     bdb_defaultReportingCfg(APP_ENDPOINT, HA_PROFILE_ID, ZCL_CLUSTER_MS_OCCUPANCY_SENSING, ZCL_ATTRID_OCCUPANCY, 0, 600, ch0);
     bdb_defaultReportingCfg(APP_ENDPOINT, HA_PROFILE_ID, ZCL_CLUSTER_MS_OCCUPANCY_SENSING, ATTR_MOTION_STATE, 0, 600, ch1);
     bdb_defaultReportingCfg(APP_ENDPOINT, HA_PROFILE_ID, ZCL_CLUSTER_MS_OCCUPANCY_SENSING, ATTR_DISTANCE, 2, 600, ch25);
+
+    u8 ch400[2] = {0x90, 0x01};     // 400 = log10 step of ~10 %
+    bdb_defaultReportingCfg(APP_ENDPOINT, HA_PROFILE_ID, ZCL_CLUSTER_MS_ILLUMINANCE_MEASUREMENT, ZCL_ATTRID_MEASURED_VALUE, 5, 600, ch400);
 
     bdb_init((af_simple_descriptor_t *)&app_simpleDesc, &g_bdbCommissionSetting, &g_appBdbCb, 1);
 }
