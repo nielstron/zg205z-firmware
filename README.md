@@ -5,6 +5,7 @@ board, light sensor on PB5. Mains powered (USB-C), so this is a **Zigbee router*
 based on Telink's `sampleLight` with the light control replaced by an occupancy + illuminance sensor.
 Every setting is a Zigbee attribute (stored in NV), exposed in Home Assistant by the ZHA quirk in `quirk/`.
 
+- Hardware and opening the case: [below](#hardware)
 - Pins (read live from stock over SWire, completed by disassembly): [docs/PINMAP.md](docs/PINMAP.md)
 - Radar UART protocol (sniffed, meanings from the stock firmware): [docs/PROTOCOL.md](docs/PROTOCOL.md)
 - Quirk: [quirk/zg205z_c.py](quirk/zg205z_c.py) (manufacturer `HOBEIAN`, model `ZG-205Z-c`)
@@ -17,6 +18,26 @@ Every setting is a Zigbee attribute (stored in NV), exposed in Home Assistant by
 | Image type | `0x023F` = pvvx numbering `0x02nn`: `02` TLSR825x, `nn` hardware ID 63 (the ZG-205Z has no ID in [pvvx's table](https://github.com/pvvx/pvvx.github.io#id-numbers-of-alternative-firmware); 63 is the next free one). Builds before 1.1 used `0x0205` (pvvx HW ID 5 = another device) |
 | File version | `0x01023001` = app 1.2, Zigbee stack 3.0.01 (the kitchen unit runs `0x01013001`, flashed 2026-12-01 05:18; 1.2 only adds the live uptime read) |
 | Basic cluster | manufacturer `HOBEIAN`, model `ZG-205Z-c` |
+
+## Hardware
+
+| Board front | Back of the board in the housing |
+|---|---|
+| ![ZG-205Z V3.0 board, component side](docs/images/board-front.jpg) | ![ZG-205Z V3.0 board, back, in the housing](docs/images/board-back-in-housing.jpg) |
+
+Left: TLSR8258 (centre left, 24 MHz crystal), USB-C power, button, the 24 GHz radar module (right, header
+`VIN GND OUT TX-PM6 RX-PM7`), and the light pipe (loose clear part). The 5-pin programming header is at the bottom
+left; pin 1 is the square pad: **VCC, GND, SWS**, then two more signals.
+
+**Opening the case**
+1. Remove the rubber feet on the back.
+2. Remove the screws below them.
+3. Lift off the plastic cover.
+
+**Flashing** (SWire): connect GND and SWS (CH340 TX → 1 kΩ → SWS, RX → SWS) and power the board via USB-C;
+a 3.3 V adapter supply is too weak once the radar runs. Then run `./flash_mac.sh` (see [below](#build--flash--ota)).
+Back up the stock flash first: it holds the MAC address and calibration at 0x76000, and also your
+Zigbee network key, so never publish such a dump.
 
 ## Behaviour
 - Polls the radar (`58 30`, default every 300 ms), parses the report (`59 30`).
