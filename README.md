@@ -1,6 +1,8 @@
 # custom firmware for the HOBEIAN ZG-205Z/A
 
-This is custom firmware for the mentioned Zigbee presence and light detector. You can find below a tutorial to flash it. Everything below this paragraph is AI generated.
+This is custom firmware for the mentioned Zigbee presence and light detector. You can find below a tutorial to flash it. 
+
+> Everything below this paragraph is AI generated.
 
 ## Hardware
 
