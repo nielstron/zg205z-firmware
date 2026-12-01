@@ -1,12 +1,14 @@
 #!/bin/bash
-# Flash ZG-205Z-c (bin-local/ZG205Z.bin) onto the ZG-205Z V3.0 over SWire from the Mac (CH340: TX->1k->SWS, RX->SWS).
+# Flash ZG-205Z-c (bin/ZG205Z.bin) onto the ZG-205Z V3.0 over SWire from the Mac (CH340: TX->1k->SWS, RX->SWS).
 # Halts the running CPU over SWire first (stock runs at 48 MHz -> -c 54). ERASE_NV=1 when coming from stock.
 # MAC (0x76000) and RF calibration (0x77000) are never written; checked against the stock backup afterwards.
 set -u
-cd /Users/niels/homeassistant/fortify-soil-sensor-zs-304z
-REF=/Users/niels/homeassistant/zg205z-backup/stock_full.bin
-W=/private/tmp/claude-501/-Users-niels-homeassistant/9e62d385-d65c-4b5c-8f67-3f6b133e4091/scratchpad
-IMG=${IMG:-/Users/niels/homeassistant/zg204zs-firmware/bin-local/ZG205Z.bin}
+IMG=${IMG:-$(cd "$(dirname "$0")" && pwd)/bin/ZG205Z.bin}
+# FLASHER_DIR: folder with backup/TLSR825xComFlasher-macos.py (pvvx's TLSR825xComFlasher.py with macOS fixes)
+cd "${FLASHER_DIR:-$HOME/homeassistant/fortify-soil-sensor-zs-304z}"
+# REF: this unit's stock dump (only 0x76000..0x77FFF, MAC + RF calibration, is compared; the dump itself is private)
+REF=${REF:-$HOME/homeassistant/zg205z-backup/stock_full.bin}
+W=$(mktemp -d)
 P=${P:-/dev/cu.usbserial-120}
 C=${C:-54}
 swire() { P="$P" C="$C" uv run -q --with pyserial python - "$@" <<'PY'
@@ -52,6 +54,6 @@ import sys; a=open('$W/maccal.bin','rb').read(); b=open('$REF','rb').read()[0x76
 print('MAC/cal unchanged:', a==b); sys.exit(a!=b)" || fail "MAC/cal differs"
 if [ "${NO_RESET:-0}" = 1 ]; then echo "--- 5/5 no reset (NO_RESET=1)"; else
 echo "--- 5/5 restart chip (SWire soft reset)"
-swire 0x0602=0x88 0x006f=0x20 || true
+swire 0x006f=0x20 || true   # reset only: resuming the halted CPU first runs stale RAM code against the new flash
 fi
 echo "FLASH_DONE $(date +%T)"

@@ -1,0 +1,4 @@
+/sdk/
+/build/
+/bin/
+.DS_Store

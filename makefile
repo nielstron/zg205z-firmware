@@ -1,13 +1,13 @@
 # ZG-205Z-c: Zigbee router firmware for the HOBEIAN ZG-205Z/A (TLSR8258F512, 24 GHz radar).
 # Built like Telink's sampleLight_8258 Eclipse configuration: all SDK sources for the 8258,
 # --gc-sections, libs zb_router + drivers_8258 + soft-fp, SDK linker script.
-# Run from the repo root:  make -f zg205z/makefile
-SDK      := SDK_z
-APP      := zg205z/src
-OUT      := build-zg205z
-BIN      := bin-local
+# Run from the repo root inside the tc32 container (see build.sh); tools/fetch_sdk.sh provides sdk/.
+SDK      := sdk/SDK_z
+APP      := src
+OUT      := build
+BIN      := bin
 NAME     ?= ZG205Z
-TC       := tools/linux/tc32/bin/
+TC       := sdk/tc32/bin/
 PYTHON   ?= python3
 
 DEFS := -DMCU_CORE_8258=1 -DMCU_STARTUP_8258=1 -DROUTER=1 $(EXTRA_DEFS)
@@ -48,7 +48,8 @@ $(ELF): $(OBJS)
 $(BINF): $(ELF)
 	@mkdir -p $(BIN)
 	@$(TC)tc32-elf-objcopy -O binary $< $@
-	@$(PYTHON) make_z/tl_check_fw.py $@
+	@$(PYTHON) sdk/tl_check_fw.py $@
+	@$(PYTHON) sdk/zigbee_ota.py $@ -p $(BIN) -n $(NAME)
 	@$(TC)tc32-elf-objdump -d -S $< > $(OUT)/$(NAME).lst
 	@ls -la $@
 
